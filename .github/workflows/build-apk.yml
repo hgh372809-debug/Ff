@@ -1,0 +1,61 @@
+name: Build TurboLan3D v15.1 APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip Project
+        run: |
+          if [ -f "TurboLan3D_v15_1_BiomesPro_Fixed.zip" ]; then
+            ZIP_FILE="TurboLan3D_v15_1_BiomesPro_Fixed.zip"
+          else
+            ZIP_FILE=$(ls -t *.zip 2>/dev/null | head -n 1)
+          fi
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Extracting: $ZIP_FILE"
+            rm -rf extracted_project
+            mkdir -p extracted_project
+            unzip -qo "$ZIP_FILE" -d extracted_project
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        run: |
+          if [ -d "extracted_project" ]; then
+            PROJ_DIR=$(find extracted_project -maxdepth 4 -name "settings.gradle.kts" -printf "%h\n" | head -n 1)
+          else
+            PROJ_DIR=$(find . -maxdepth 3 -name "settings.gradle.kts" -printf "%h\n" | head -n 1)
+          fi
+          if [ -z "$PROJ_DIR" ]; then
+            echo "ERROR: settings.gradle.kts not found"
+            exit 1
+          fi
+          echo "Building inside: $PROJ_DIR"
+          cd "$PROJ_DIR"
+          gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TurboLan3D-v15.1-BiomesPro-APK
+          path: "**/app/build/outputs/apk/debug/app-debug.apk"
+          if-no-files-found: error
